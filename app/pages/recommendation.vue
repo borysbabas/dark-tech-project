@@ -10,12 +10,13 @@ const {
   perspectives,
   filters,
   filter,
+  visiblePerspectives,
+  bannerPerspectives,
   slide,
   activePerspective,
   hovered,
   focused,
   closeButton,
-  visiblePerspectives,
   modalOpen,
   autoplayPaused,
   moveSlide,
@@ -63,11 +64,11 @@ const {
               class="rec-banner-slide"
               role="group"
               aria-roledescription="dia"
-              :aria-label="`${slide + 1} van ${perspectives.length}`"
+              :aria-label="`${slide + 1} van ${bannerPerspectives.length}`"
             >
-              <blockquote>“{{ perspectives[slide].quote }}”</blockquote>
+              <blockquote>“{{ bannerPerspectives[slide].quote }}”</blockquote>
               <figcaption>
-                <strong>{{ perspectives[slide].title }}</strong>
+                <strong>{{ bannerPerspectives[slide].title }}</strong>
                 <!-- <span>Voorbeeldcitaat · geen echte aanbeveling</span> -->
               </figcaption>
             </figure>
@@ -75,7 +76,7 @@ const {
           <div class="rec-banner-controls">
             <div class="rec-banner-dots" role="group" aria-label="Kies een perspectief">
               <button
-                v-for="(item, index) in perspectives"
+                v-for="(item, index) in bannerPerspectives"
                 :key="item.field"
                 :class="{ active: index === slide }"
                 :aria-label="`Toon perspectief ${index + 1}: ${item.title}`"
@@ -96,7 +97,7 @@ const {
           </div>
         </div>
         <div class="rec-banner-portrait">
-          <img :src="perspectives[slide].image" :alt="perspectives[slide].imageAlt">
+          <img :src="bannerPerspectives[slide].image" :alt="bannerPerspectives[slide].imageAlt">
           <!-- <span class="rec-portrait-disclaimer">Illustratief perspectief · geen echte aanbeveling</span> -->
         </div>
       </section>

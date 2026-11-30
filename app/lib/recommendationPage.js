@@ -34,7 +34,20 @@ const perspectives = [
     image: '/AiPfpErgotherapie.webp',
     imageAlt: 'Illustratief AI-portret van een ergotherapeut',
   },
+  {
+    field: 'Handtherapie',
+    title: 'Handtherapeut',
+    quote:
+      'De hulpmiddel helpt de hand op alle vlakken, van rust tot actie.',
+    explanation:
+      'Een perspectief op draagcomfort, bewegingsvrijheid en ondersteuning die past bij de gebruiker.',
+    initials: 'AZ',
+    image: '/AiPfpHandtherapie.webp',
+    imageAlt: 'Illustratief AI-portret van een handtherapeut',
+  },
 ]
+
+const bannerPerspectives = computed(() => perspectives.slice(0, 3))
 
 const filters = ['Alle perspectieven', 'Revalidatie', 'Handtherapie', 'Ergotherapie']
 const SLIDE_INTERVAL_MS = 10_000
@@ -63,7 +76,9 @@ export function useRecommendationPage() {
   )
 
   function moveSlide(direction) {
-    slide.value = (slide.value + direction + perspectives.length) % perspectives.length
+    const count = bannerPerspectives.value.length
+    if (!count) return
+    slide.value = (slide.value + direction + count) % count
   }
 
   function closeDialog() {
@@ -152,12 +167,13 @@ export function useRecommendationPage() {
     perspectives,
     filters,
     filter,
+    visiblePerspectives,
+    bannerPerspectives,
     slide,
     activePerspective,
     hovered,
     focused,
     closeButton,
-    visiblePerspectives,
     modalOpen,
     autoplayPaused,
     moveSlide,
