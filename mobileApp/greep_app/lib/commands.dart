@@ -1,19 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Sent to the Pico to stop every finger at once (no number = all servos).
+const releaseCommand = 'stop';
+
 class FingerCommand {
-  const FingerCommand(this.label, this.icon, this.command);
-  final String label; // text on the button
+  const FingerCommand({required this.icon, required this.label, this.servo});
   final IconData icon;
-  final String command; // what gets sent to the module
+  final String label;
+
+  /// Servo number on the Pico (1-3). null = the "stop all" tile.
+  final int? servo;
 }
 
-// The command strings are placeholders. Replace them with what your device expects.
+// servo 1 = pointer, 2 = middle, 3 = ring + pinkie (change if wired differently)
 const fingerCommands = [
-  FingerCommand('Wijsvinger', Icons.looks_one, 'F1\n'),
-  FingerCommand('Middelvinger', Icons.looks_two, 'F2\n'),
-  FingerCommand('Ring + pink', Icons.looks_3, 'F3\n'),
-  FingerCommand('Los', Icons.pan_tool, 'RELEASE\n'),
+  FingerCommand(icon: Icons.touch_app, label: 'Wijsvinger', servo: 1),
+  FingerCommand(icon: Icons.touch_app, label: 'Middelvinger', servo: 2),
+  FingerCommand(icon: Icons.touch_app, label: 'Ring + pink', servo: 3),
+  FingerCommand(icon: Icons.stop_circle, label: 'Stop alles'),
 ];
-
-// The button with this command is drawn in orange.
-const releaseCommand = 'RELEASE\n';

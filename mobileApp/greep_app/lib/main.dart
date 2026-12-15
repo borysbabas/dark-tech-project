@@ -1,7 +1,8 @@
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'app_theme.dart';
 import 'commands.dart';
-import 'device_link.dart';
+import 'hm10_link.dart';
 import 'scan_page.dart';
 
 void main() => runApp(const MyApp());
@@ -14,21 +15,72 @@ class MyApp extends StatelessWidget {
         title: 'Greep',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: ControlPage(),
+        home: const ControlPage(),
       );
 }
 
 class ControlPage extends StatefulWidget {
-  ControlPage({super.key});
-  final DeviceLink link = FakeLink(); // swap for the real HM-20 class later
+  const ControlPage({super.key});
 
   @override
   State<ControlPage> createState() => _ControlPageState();
 }
 
 class _ControlPageState extends State<ControlPage> {
+  final Hm10Link link = Hm10Link();
+  bool busy = false;
+
+  // true = last command for that servo was "trek" (pulled)
+  final Map<int, bool> pulled = {1: false, 2: false, 3: false};
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _connect() async {
+    if (busy) return;
+    final device = await Navigator.push<BluetoothDevice>(
+      context,
+      MaterialPageRoute(builder: (_) => const ScanPage()),
+    );
+    if (device == null) return;
+    link.selectDevice(device);
+    setState(() => busy = true);
+    try {
+      await link.connect();
+    } catch (e) {
+      _toast('Verbinden mislukt: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> _send(String command) async {
-    await widget.link.send(command);
+    try {
+      await link.send('$command\n');
+    } catch (e) {
+      _toast('Versturen mislukt: $e');
+    }
+  }
+
+  Future<void> _onTile(FingerCommand c) async {
+    final servo = c.servo;
+    if (servo == null) {
+      await _send(releaseCommand);
+      return;
+    }
+    final willPull = !(pulled[servo] ?? false);
+    setState(() => pulled[servo] = willPull);
+    await _send('${willPull ? 'trek' : 'duw'} $servo');
+  }
+
+  @override
+  void dispose() {
+    link.disconnect();
+    super.dispose();
   }
 
   @override
@@ -38,16 +90,11 @@ class _ControlPageState extends State<ControlPage> {
     return Scaffold(
       body: SafeArea(
         child: ValueListenableBuilder<bool>(
-          valueListenable: widget.link.connected,
+          valueListenable: link.connected,
           builder: (context, isConnected, _) => ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
-              _Header(
-                onScan: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ScanPage()),
-                ),
-              ),
+              _Header(onScan: _connect),
               const SizedBox(height: 40),
               Text(
                 'Bedien je hand.',
@@ -66,9 +113,7 @@ class _ControlPageState extends State<ControlPage> {
               const SizedBox(height: 28),
               _StatusCard(
                 connected: isConnected,
-                onPressed: isConnected
-                    ? widget.link.disconnect
-                    : widget.link.connect,
+                onPressed: isConnected ? link.disconnect : _connect,
               ),
               const SizedBox(height: 16),
               GridView.count(
@@ -83,11 +128,12 @@ class _ControlPageState extends State<ControlPage> {
                     _CommandTile(
                       icon: c.icon,
                       label: c.label,
+                      sublabel: c.servo == null
+                          ? null
+                          : ((pulled[c.servo] ?? false) ? 'Duw' : 'Trek'),
                       enabled: isConnected,
-                      color: c.command == releaseCommand
-                          ? AppColors.orange
-                          : null,
-                      onTap: () => _send(c.command),
+                      color: c.servo == null ? AppColors.orange : null,
+                      onTap: () => _onTile(c),
                     ),
                 ],
               ),
@@ -197,13 +243,15 @@ class _CommandTile extends StatelessWidget {
     required this.label,
     required this.enabled,
     required this.onTap,
+    this.sublabel,
     this.color,
   });
   final IconData icon;
   final String label;
+  final String? sublabel; // shows what the next tap does (Trek / Duw)
   final bool enabled;
   final VoidCallback onTap;
-  final Color? color; // optional custom color, e.g. orange for the release button
+  final Color? color; // optional custom color, e.g. orange for the stop button
 
   @override
   Widget build(BuildContext context) {
@@ -230,12 +278,26 @@ class _CommandTile extends StatelessWidget {
                       ? (color == null ? AppColors.mint : Colors.white)
                       : AppColors.muted,
                 ),
-                Text(
-                  label,
-                  style: text.titleMedium?.copyWith(
-                    color: enabled ? Colors.white : AppColors.muted,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: text.titleMedium?.copyWith(
+                        color: enabled ? Colors.white : AppColors.muted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (sublabel != null)
+                      Text(
+                        sublabel!,
+                        style: text.bodyMedium?.copyWith(
+                          color: enabled ? AppColors.mint : AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
