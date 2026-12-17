@@ -17,5 +17,6 @@ const fingerCommands = [
   FingerCommand(icon: Icons.touch_app, label: 'Wijsvinger', servo: 1),
   FingerCommand(icon: Icons.touch_app, label: 'Middelvinger', servo: 2),
   FingerCommand(icon: Icons.touch_app, label: 'Ring + pink', servo: 3),
+  FingerCommand(icon: Icons.pan_tool, label: 'Trek alle vingers', servo: 0),
   FingerCommand(icon: Icons.stop_circle, label: 'Stop alles'),
 ];

@@ -4,7 +4,10 @@ import 'app_theme.dart';
 import 'commands.dart';
 import 'hm10_link.dart';
 import 'scan_page.dart';
+import 'package:flutter/foundation.dart';
+// import 'device_link.dart';
 
+const bool useFakeDevice = true;
 void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
@@ -28,6 +31,8 @@ class ControlPage extends StatefulWidget {
 
 class _ControlPageState extends State<ControlPage> {
   final Hm10Link link = Hm10Link();
+  // testing for fake device
+  // final DeviceLink link = useFakeDevice ? FakeLink() : Hm10Link(); 
   bool busy = false;
 
   // true = last command for that servo was "trek" (pulled)
@@ -42,12 +47,16 @@ class _ControlPageState extends State<ControlPage> {
 
   Future<void> _connect() async {
     if (busy) return;
-    final device = await Navigator.push<BluetoothDevice>(
-      context,
-      MaterialPageRoute(builder: (_) => const ScanPage()),
-    );
-    if (device == null) return;
-    link.selectDevice(device);
+    final l = link;
+    if (l is Hm10Link) {
+      //real scan only for the real device
+      final device = await Navigator.push<BluetoothDevice>(
+        context,
+        MaterialPageRoute(builder: (_) => const ScanPage()),
+      );
+      if (device == null) return;
+      l.selectDevice(device);
+    }
     setState(() => busy = true);
     try {
       await link.connect();
@@ -61,20 +70,64 @@ class _ControlPageState extends State<ControlPage> {
   Future<void> _send(String command) async {
     try {
       await link.send('$command\n');
+      if (useFakeDevice) _toast('Verstuurd: $command');
     } catch (e) {
       _toast('Versturen mislukt: $e');
     }
   }
 
-  Future<void> _onTile(FingerCommand c) async {
+  bool get _allPulled => pulled.values.every((p) => p);
+
+  Future<void> _onTileToggle(FingerCommand c) async {
     final servo = c.servo;
+
+    // Stop alles
     if (servo == null) {
       await _send(releaseCommand);
       return;
     }
+
+    // Alle vingers
+    if (servo == 0) {
+      final willPull = !_allPulled;
+      final cmd = willPull ? 'trek' : 'duw';
+
+      // Alleen de vingers die nog niet in de gewenste stand staan.
+      final toMove = [
+        for (final k in pulled.keys)
+          if (pulled[k] != willPull) k,
+      ];
+
+      setState(() {
+        for (final k in toMove) {
+          pulled[k] = willPull;
+        }
+      });
+
+      if (toMove.length == pulled.length) {
+        // Alle drie moeten bewegen: één commando zonder nummer, dan starten ze tegelijk.
+        await _send(cmd);
+      } else {
+        // Gemengde stand: alleen de vingers die moeten bewegen, één voor één.
+        for (final k in toMove) {
+          await _send('$cmd $k');
+          await Future.delayed(const Duration(milliseconds: 80));
+        }
+      }
+      return;
+    }
+
+    // Losse vinger
     final willPull = !(pulled[servo] ?? false);
     setState(() => pulled[servo] = willPull);
     await _send('${willPull ? 'trek' : 'duw'} $servo');
+  }
+
+  String? _sublabel(FingerCommand c) {
+    final servo = c.servo;
+    if (servo == null) return null;
+    final isPulled = servo == 0 ? _allPulled : (pulled[servo] ?? false);
+    return isPulled ? 'Duw' : 'Trek';
   }
 
   @override
@@ -128,12 +181,10 @@ class _ControlPageState extends State<ControlPage> {
                     _CommandTile(
                       icon: c.icon,
                       label: c.label,
-                      sublabel: c.servo == null
-                          ? null
-                          : ((pulled[c.servo] ?? false) ? 'Duw' : 'Trek'),
+                      sublabel: _sublabel(c),
                       enabled: isConnected,
                       color: c.servo == null ? AppColors.orange : null,
-                      onTap: () => _onTile(c),
+                      onTap: () => _onTileToggle(c),
                     ),
                 ],
               ),
