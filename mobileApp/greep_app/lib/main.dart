@@ -1,15 +1,24 @@
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'app_theme.dart';
 import 'commands.dart';
 import 'feed_page.dart';
 import 'hm10_link.dart';
 import 'scan_page.dart';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
 // import 'device_link.dart';
 
 const bool useFakeDevice = true;
-void main() => runApp(const MyApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // The control screen and the feed are both built for portrait.
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -144,24 +153,38 @@ class _ControlPageState extends State<ControlPage> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final onFeed = tab == 1;
 
-    return Scaffold(
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.pan_tool), label: 'Hand'),
-          NavigationDestination(icon: Icon(Icons.play_circle), label: 'Feed'),
-        ],
-      ),
-      body: IndexedStack(
-        index: tab,
-        children: [
-          _controls(text),
-          FeedPage(onForceGrip: () {
-            if (link.connected.value) _setAll(true);
-          }),
-        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // White status bar icons over the black feed.
+      value: onFeed ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        bottomNavigationBar: Theme(
+          data: onFeed
+              ? ThemeData(brightness: Brightness.dark, colorSchemeSeed: AppColors.teal)
+              : Theme.of(context),
+          child: NavigationBar(
+            backgroundColor: onFeed ? Colors.black : null,
+            selectedIndex: tab,
+            onDestinationSelected: (i) => setState(() => tab = i),
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.pan_tool), label: 'Hand'),
+              NavigationDestination(icon: Icon(Icons.play_circle), label: 'Feed'),
+            ],
+          ),
+        ),
+        body: IndexedStack(
+          index: tab,
+          children: [
+            _controls(text),
+            FeedPage(
+              visible: onFeed,
+              onForceGrip: () {
+                if (link.connected.value) _setAll(true);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -169,52 +192,74 @@ class _ControlPageState extends State<ControlPage> {
   Widget _controls(TextTheme text) => SafeArea(
         child: ValueListenableBuilder<bool>(
           valueListenable: link.connected,
-          builder: (context, isConnected, _) => ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            children: [
-              _Header(onScan: _connect),
-              const SizedBox(height: 40),
-              Text(
-                'Bedien je hand.',
-                style: text.displaySmall?.copyWith(
-                  color: AppColors.ink,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.5,
-                  height: 1.05,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Verbind met de module en stuur een commando.',
-                style: text.bodyLarge,
-              ),
-              const SizedBox(height: 28),
-              _StatusCard(
-                connected: isConnected,
-                onPressed: isConnected ? link.disconnect : _connect,
-              ),
-              const SizedBox(height: 16),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                childAspectRatio: 1.1,
+          builder: (context, isConnected, _) {
+            final tiles = [
+              for (final c in fingerCommands)
+                if (c.servo != null) c,
+            ];
+            final stop = fingerCommands.firstWhere((c) => c.servo == null);
+            final rows = (tiles.length / 2).ceil();
+
+            // No scrolling: the tiles take whatever height is left on the screen.
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final c in fingerCommands)
-                    _CommandTile(
-                      icon: c.icon,
-                      label: c.label,
-                      sublabel: _sublabel(c),
-                      enabled: isConnected,
-                      color: c.servo == null ? AppColors.orange : null,
-                      onTap: () => _onTileToggle(c),
+                  _Header(onScan: _connect),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Bedien je hand.',
+                    style: text.displaySmall?.copyWith(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.5,
+                      height: 1.05,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  _StatusCard(
+                    connected: isConnected,
+                    onPressed: isConnected ? link.disconnect : _connect,
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, box) => GridView.count(
+                        crossAxisCount: 2,
+                        padding: EdgeInsets.zero,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 16,
+                        crossAxisSpacing: 16,
+                        childAspectRatio:
+                            ((box.maxWidth - 16) / 2) / ((box.maxHeight - 16 * (rows - 1)) / rows),
+                        children: [
+                          for (final c in tiles)
+                            _CommandTile(
+                              icon: c.icon,
+                              label: c.label,
+                              sublabel: _sublabel(c),
+                              enabled: isConnected,
+                              onTap: () => _onTileToggle(c),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 56,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.orange),
+                      onPressed: isConnected ? () => _onTileToggle(stop) : null,
+                      icon: Icon(stop.icon),
+                      label: Text(stop.label),
+                    ),
+                  ),
                 ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       );
 }
@@ -318,63 +363,59 @@ class _CommandTile extends StatelessWidget {
     required this.enabled,
     required this.onTap,
     this.sublabel,
-    this.color,
   });
   final IconData icon;
   final String label;
   final String? sublabel; // shows what the next tap does (Trek / Duw)
   final bool enabled;
   final VoidCallback onTap;
-  final Color? color; // optional custom color, e.g. orange for the stop button
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(28);
     return Material(
-      color: enabled ? (color ?? AppColors.teal) : AppColors.card,
+      color: enabled ? AppColors.teal : AppColors.card,
       borderRadius: radius,
       child: InkWell(
         borderRadius: radius,
         onTap: enabled ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: SizedBox(
-            height: 110,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(
-                  icon,
-                  size: 28,
-                  color: enabled
-                      ? (color == null ? AppColors.mint : Colors.white)
-                      : AppColors.muted,
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      style: text.titleMedium?.copyWith(
-                        color: enabled ? Colors.white : AppColors.muted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (sublabel != null)
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(icon, size: 28, color: enabled ? AppColors.mint : AppColors.muted),
+              // Shrinks the labels on short screens instead of overflowing the tile.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        sublabel!,
-                        style: text.bodyMedium?.copyWith(
-                          color: enabled ? AppColors.mint : AppColors.muted,
-                          fontWeight: FontWeight.w600,
+                        label,
+                        style: text.titleMedium?.copyWith(
+                          color: enabled ? Colors.white : AppColors.muted,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                  ],
+                      if (sublabel != null)
+                        Text(
+                          sublabel!,
+                          style: text.bodyMedium?.copyWith(
+                            color: enabled ? AppColors.mint : AppColors.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
