@@ -29,6 +29,10 @@ class _ScanPageState extends State<ScanPage> {
         Permission.bluetoothConnect,
         Permission.locationWhenInUse,
       ].request();
+      // iOS reports "unknown" until the user answers the Bluetooth prompt; scanning before that fails.
+      await FlutterBluePlus.adapterState
+          .firstWhere((s) => s == BluetoothAdapterState.on)
+          .timeout(const Duration(seconds: 5));
       await FlutterBluePlus.startScan(timeout: const Duration(seconds: 8));
     } catch (e) {
       if (!mounted) return;
