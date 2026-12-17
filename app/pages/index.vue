@@ -108,7 +108,7 @@ const glove = shallowRef(null)
                 </div>
                 <div>
                 <dt>Touwgeleiding</dt>
-                <dd>Slangen over de pols, rietjes in de handpalm en op de handrug, twee ringen per vinger</dd>
+                <dd>Vislijn over de pols, rietjes in de handpalm en op de handrug, twee ringen per vinger</dd>
                 </div>
                 <div>
                 <dt>Ringen</dt>
