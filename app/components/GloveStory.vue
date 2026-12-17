@@ -109,13 +109,13 @@ onBeforeUnmount(() => {
     <span id="zo-werkt-het" class="anchor"/>
     <div ref="stage" class="stage">
       <canvas ref="canvas" :class="{ ready }" role="img"
-              aria-label="3D-model van de Greep H1: een handschoen met een touw naar de wijsvinger en een module op de onderarm"/>
+              aria-label="3D-model van de Greep H1: een handschoen met touwen naar vier vingers en een module op de onderarm"/>
       <img v-if="failed" class="fallback" src="/logo.svg" alt="">
       <div class="copy">
         <div class="frame frame-hero">
           <p class="product">Greep H1</p>
           <h1>Jouw hand.<br>Onze zorg.</h1>
-          <p class="lede">Een handschoen die je wijsvinger voor je beweegt. Alle techniek zit in een kleine module op je
+          <p class="lede">Een handschoen die je vingers voor je beweegt. Alle techniek zit in een kleine module op je
             onderarm.</p>
           <div class="cta">
             <a class="btn" href="#kopen">Reserveer voor €199</a>
@@ -125,13 +125,13 @@ onBeforeUnmount(() => {
         <div class="frame">
           <p class="step"><span class="step-n">1</span>De module</p>
           <h2>Alle kracht zit op je onderarm.</h2>
-          <p>Een servo wikkelt een touw op een spoel van 16&nbsp;mm. Twee klittenbanden houden de module 52&nbsp;mm achter je
+          <p>Drie servo's wikkelen elk een touw op een spoel van 16&nbsp;mm. Twee klittenbanden houden de module 49&nbsp;mm achter je
             pols, zodat je pols vrij blijft bewegen.</p>
         </div>
         <div class="frame">
           <p class="step"><span class="step-n">2</span>Het touw</p>
           <h2>Een pees die je niet ziet.</h2>
-          <p>Het touw loopt door een rietje in je handpalm en door twee ringen naar de top van je wijsvinger. Daar zit
+          <p>Elk touw loopt door een rietje in je handpalm en door twee ringen naar de top van je vinger. Daar zit
             het vastgenaaid.</p>
         </div>
         <div class="frame">

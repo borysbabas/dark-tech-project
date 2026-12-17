@@ -5,14 +5,19 @@ import {segment, value} from './timeline.js'
 
 // Model units are mm. Axes: x to the fingertips, y to the back of the hand, z to the pinky side.
 const ANG = [-0.75, -1.05, -0.7] // rad at full flex: knuckle (MCP), middle (PIP), top (DIP)
-const BONES = ['index-finger-phalanx-proximal', 'index-finger-phalanx-intermediate', 'index-finger-phalanx-distal', 'index-finger-tip']
+// Every finger but the thumb has a bend string on the palm side and, if the model has one, a pull-back string over the
+// back of the hand. The index finger's nodes carry the bare names (touw, touw_punt_0, strek_punt_0); the other
+// fingers add their own: touw_middle, touw_middle_punt_0, strek_middle_knik_1a.
+const FINGERS = ['index', 'middle', 'ring', 'pinky']
+const BONES = ['phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip']
+const named = (base, f) => f === 'index' ? base : `${base}_${f}`
 const LID_LIFT = new THREE.Vector3(0, -34, 46) // where the lid goes when the module opens
 const REST = 0.12 // finger flex while nobody pulls
 
 // Camera stops: where it looks from (pos) and at (tgt).
 const VIEWS = {
 	hero: {pos: [-280, -270, -470], tgt: [-5, -12, 0]},
-	module: {pos: [-372, -302, -240], tgt: [-60, -40, 8]}, // from the elbow side, so the hand recedes behind the module
+	module: {pos: [-440, -360, -250], tgt: [-100, -58, 10]}, // from the elbow side, so the hand recedes behind the module
 	palm: {pos: [-5, -560, -170], tgt: [35, -12, 0]},
 	finger: {pos: [80, -160, -205], tgt: [108, -14, -14]},
 	outro: {pos: [-170, -330, -560], tgt: [-30, -12, 0]},
@@ -56,7 +61,7 @@ export async function createGlove(canvas, {modelUrl, still}) {
 	const {scene: root} = await new GLTFLoader().loadAsync(modelUrl)
 	scene.add(root)
 	const rig = setupRig(root)
-	scene.add(rig.rope)
+	for (const f of rig.fingers) for (const l of f.lines) scene.add(l.mesh)
 
 	let flexNow = -1, lidNow = -1, pulled = 0, born = null
 	const tgt = new THREE.Vector3(), dir = new THREE.Vector3()
@@ -146,7 +151,23 @@ function setupRig(root) {
 	root.traverse((o) => {
 		if (o.isSkinnedMesh) o.frustumCulled = false
 	}) // bent fingers leave the bind-pose bounds
-	const B = BONES.map((n) => root.getObjectByName(n))
+	const rig = {
+		fingers: FINGERS.map((f) => fingerRig(root, f)).filter(Boolean),
+		lid: ['module_deksel', 'module_led'].map((n) => root.getObjectByName(n)).filter(Boolean).map((o) => ({
+			o,
+			p0: o.position.clone()
+		})),
+		root,
+	}
+	for (const f of rig.fingers) for (const l of f.lines) l.rest = length(linePath(f, l))
+	return rig
+}
+
+// One finger: its bones, the axis each joint bends about, and its strings. A finger without a bend string is left out.
+function fingerRig(root, f) {
+	const B = BONES.map((b) => root.getObjectByName(`${f}-finger-${b}`))
+	const flex = root.getObjectByName(named('touw', f))
+	if (B.some((b) => !b) || !flex) return null
 	const UP = new THREE.Vector3(0, 1, 0)
 	// Each joint bends about the axis across its bone, perpendicular to the back of the hand.
 	const axes = [0, 1, 2].map((i) => {
@@ -155,40 +176,41 @@ function setupRig(root) {
 		const up = UP.clone().addScaledVector(along, -UP.dot(along)).normalize()
 		return new THREE.Vector3().crossVectors(along, up).applyQuaternion(B[i].getWorldQuaternion(new THREE.Quaternion()).invert()).normalize()
 	})
-	const old = root.getObjectByName('touw')
-	old.visible = false // the exported string is straight; we rebuild it along the eyelets every pose
-	const rig = {
-		B,
-		axes,
-		q0: B.slice(0, 3).map((b) => b.quaternion.clone()),
-		pts: [0, 1, 2, 3].map((k) => root.getObjectByName('touw_punt_' + k)),
-		knik: [1, 2, 3].map((k) => root.getObjectByName('touw_knik_' + k)),
-		rope: new THREE.Mesh(new THREE.BufferGeometry(), old.material),
-		lid: ['module_deksel', 'module_led'].map((n) => root.getObjectByName(n)).filter(Boolean).map((o) => ({
-			o,
-			p0: o.position.clone()
-		})),
-		root,
+	// The exported strings are straight; we rebuild them along the eyelets every pose.
+	const line = (old, pts, knik) => {
+		old.visible = false
+		return {old, pts, knik, mesh: new THREE.Mesh(new THREE.BufferGeometry(), old.material), rest: 0}
 	}
-	rig.rest = length(ropePath(rig))
-	return rig
+	const lines = [line(flex, [0, 1, 2, 3].map((k) => root.getObjectByName(`${named('touw', f)}_punt_${k}`)),
+		[1, 2, 3].map((k) => root.getObjectByName(`${named('touw', f)}_knik_${k}`)))]
+	const ext = root.getObjectByName(named('strektouw', f))
+	const extPts = [0, 1, 2, 3].map((k) => root.getObjectByName(`${named('strek', f)}_punt_${k}`))
+	if (ext && extPts.every(Boolean)) {
+		const pairs = [1, 2, 3].map((k) => ['a', 'b'].map((s) => root.getObjectByName(`${named('strek', f)}_knik_${k}${s}`)))
+		lines.push({...line(ext, extPts, null), pairs})
+	}
+	return {f, B, axes, q0: B.slice(0, 3).map((b) => b.quaternion.clone()), lines}
 }
 
-// The taut string: exit of the straw, the two lower eyelets, the anchor in the fingertip.
+const at = (o) => o.getWorldPosition(new THREE.Vector3())
+
+// The taut bend string: exit of the straw, the two lower eyelets, the anchor in the fingertip.
 // A joint's contact point only counts when the straight line would otherwise cut through the finger.
-function ropePath(rig) {
-	const at = (o) => o.getWorldPosition(new THREE.Vector3())
-	const G = rig.pts.map(at)
+// The pull-back string runs over the knuckles: at each joint it lies on the knuckle, from the bone before it to the
+// bone after it, so it wraps around the joint as the finger bends.
+function linePath(finger, line) {
+	const G = line.pts.map(at)
 	const path = [G[0]]
 	for (let i = 0; i < 3; i++) {
-		const k = rig.knik[i]
-		if (k) {
-			const c = at(k), joint = at(rig.B[i])
+		if (line.pairs) {
+			for (const k of line.pairs[i]) if (k) path.push(at(k))
+		} else if (line.knik[i]) {
+			const c = at(line.knik[i]), joint = at(finger.B[i])
 			if (segmentDistance(joint, path.at(-1), G[i + 1]) < c.distanceTo(joint)) path.push(c)
 		}
 		path.push(G[i + 1])
 	}
-	return path
+	return path.filter((q, i) => i === 0 || q.distanceToSquared(path[i - 1]) > 0.01) // a tube can't turn on a point
 }
 
 function segmentDistance(p, a, b) {
@@ -203,13 +225,19 @@ function length(path) {
 	return L
 }
 
-// Bends the index finger and re-lays the string; returns how many mm of string the spool has taken up.
+// Bends every finger and re-lays the strings; returns how many mm of string the index finger's spool has taken up.
 function pose(rig, flex) {
 	const q = new THREE.Quaternion()
-	for (let i = 0; i < 3; i++) rig.B[i].quaternion.copy(rig.q0[i]).multiply(q.setFromAxisAngle(rig.axes[i], ANG[i] * flex))
+	for (const f of rig.fingers) {
+		for (let i = 0; i < 3; i++) f.B[i].quaternion.copy(f.q0[i]).multiply(q.setFromAxisAngle(f.axes[i], ANG[i] * flex))
+	}
 	rig.root.updateMatrixWorld(true)
-	const path = ropePath(rig)
-	rig.rope.geometry.dispose()
-	rig.rope.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'catmullrom', 0), 72, 0.8, 8, false)
-	return Math.max(0, rig.rest - length(path))
+	let pulled = 0
+	for (const f of rig.fingers) for (const l of f.lines) {
+		const path = linePath(f, l)
+		l.mesh.geometry.dispose()
+		l.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'catmullrom', 0), 72, 0.8, 8, false)
+		if (f.f === 'index' && !l.pairs) pulled = Math.max(0, l.rest - length(path))
+	}
+	return pulled
 }

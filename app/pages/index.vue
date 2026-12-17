@@ -14,7 +14,7 @@ const glove = shallowRef(null)
             <div class="feature-grid">
             <article>
                 <h3>Beweegt voor je</h3>
-                <p>Greep buigt je wijsvinger op het juiste moment. Bij dagelijkse klusjes, zwaar tilwerk of steeds dezelfde
+                <p>Greep buigt je vingers op het juiste moment. Bij dagelijkse klusjes, zwaar tilwerk of steeds dezelfde
                 beweging: je hoeft er niet meer bij stil te staan.</p>
             </article>
             <article>
@@ -25,7 +25,7 @@ const glove = shallowRef(null)
             <article>
                 <h3>Licht op je hand</h3>
                 <p>Alles wat weegt zit in de module op je onderarm. Op je hand draag je alleen een dunne handschoen en twee
-                ringen.</p>
+                ringen per vinger.</p>
             </article>
             <article>
                 <h3>Stroom van je riem</h3>
@@ -92,11 +92,11 @@ const glove = shallowRef(null)
             <dl class="spec-list">
                 <div>
                 <dt>Module</dt>
-                <dd>95 × 53 × 28&nbsp;mm</dd>
+                <dd>100 × 79 × 62&nbsp;mm</dd>
                 </div>
                 <div>
                 <dt>Bevestiging</dt>
-                <dd>Twee klittenbanden om de onderarm, 52&nbsp;mm achter de pols</dd>
+                <dd>Twee klittenbanden door de bodem, om de onderarm, 49&nbsp;mm achter de pols</dd>
                 </div>
                 <div>
                 <dt>Bewegingsbereik</dt>
@@ -104,15 +104,15 @@ const glove = shallowRef(null)
                 </div>
                 <div>
                 <dt>Aandrijving</dt>
-                <dd>Servo met een spoel van Ø&nbsp;16&nbsp;mm</dd>
+                <dd>Drie servo's, elk met een spoel van Ø&nbsp;16&nbsp;mm. Ringvinger en pink delen er één</dd>
                 </div>
                 <div>
                 <dt>Touwgeleiding</dt>
-                <dd>PTFE-buis over de pols, rietje in de handpalm, twee ringen</dd>
+                <dd>Slangen over de pols, rietjes in de handpalm en op de handrug, twee ringen per vinger</dd>
                 </div>
                 <div>
                 <dt>Ringen</dt>
-                <dd>Binnenmaat Ø&nbsp;21,5&nbsp;mm en Ø&nbsp;18&nbsp;mm</dd>
+                <dd>Binnenmaat van Ø&nbsp;15,5&nbsp;mm (pink) tot Ø&nbsp;21,5&nbsp;mm (wijs- en middelvinger)</dd>
                 </div>
                 <div>
                 <dt>Nulpunt</dt>
@@ -136,8 +136,8 @@ const glove = shallowRef(null)
             <h3>In de doos</h3>
             <ul>
                 <li>Greep H1-handschoen</li>
-                <li>Module H1 met servo</li>
-                <li>Twee vingerringen</li>
+                <li>Module H1 met drie servo's</li>
+                <li>Acht vingerringen</li>
                 <li>Twee klittenbanden</li>
                 <li>USB-kabel</li>
             </ul>
