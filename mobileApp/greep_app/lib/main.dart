@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import 'app_theme.dart';
 import 'commands.dart';
 import 'feed_page.dart';
 import 'hm10_link.dart';
+import 'notifications.dart';
 import 'scan_page.dart';
 
 import 'package:flutter/foundation.dart';
@@ -18,6 +21,7 @@ void main() {
   // The control screen and the feed are both built for portrait.
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const MyApp());
+  unawaited(Notifier.init());
 }
 
 class MyApp extends StatelessWidget {
@@ -116,6 +120,16 @@ class _ControlPageState extends State<ControlPage> {
     }
   }
 
+  /// Opens every finger, whatever state the app thinks they are in, so you can't hold the phone.
+  Future<void> _forceOpen() async {
+    setState(() {
+      for (final k in pulled.keys) {
+        pulled[k] = false;
+      }
+    });
+    await _send('duw');
+  }
+
   Future<void> _onTileToggle(FingerCommand c) async {
     final servo = c.servo;
 
@@ -180,7 +194,8 @@ class _ControlPageState extends State<ControlPage> {
             FeedPage(
               visible: onFeed,
               onForceGrip: () {
-                if (link.connected.value) _setAll(true);
+                Notifier.show('Greep', tooMuchSocialMedia);
+                if (link.connected.value) _forceOpen();
               },
             ),
           ],

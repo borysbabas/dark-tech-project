@@ -13,7 +13,7 @@ void main() {
     expect(find.text('Feed'), findsOneWidget);
   });
 
-  testWidgets('feed forces the grip every $forceGripAfterScrolls swipes', (tester) async {
+  testWidgets('feed warns and opens the hand every $forceGripAfterScrolls swipes', (tester) async {
     var grips = 0;
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: FeedPage(onForceGrip: () => grips++))),
@@ -29,8 +29,12 @@ void main() {
 
     await swipe(forceGripAfterScrolls - 1);
     expect(grips, 0);
+    expect(find.text(tooMuchSocialMedia), findsNothing);
     await swipe(1);
     expect(grips, 1);
+    expect(find.text(tooMuchSocialMedia), findsOneWidget);
+    await tester.pump(warningDuration);
+    expect(find.text(tooMuchSocialMedia), findsNothing);
     await swipe(forceGripAfterScrolls);
     expect(grips, 2);
   });

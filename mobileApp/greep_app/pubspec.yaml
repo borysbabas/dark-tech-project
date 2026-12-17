@@ -39,6 +39,7 @@ dependencies:
   permission_handler: ^13.1.1
   google_fonts: ^9.0.0
   video_player: ^2.14.1
+  flutter_local_notifications: ^23.2.0
 
 dev_dependencies:
   flutter_test:

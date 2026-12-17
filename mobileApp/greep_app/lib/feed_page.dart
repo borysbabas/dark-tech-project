@@ -3,10 +3,15 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
+import 'app_theme.dart';
 import 'feed_posts.dart';
 
-/// Every this many swipes the feed closes the hand, without asking.
+/// Every this many swipes the feed opens the hand, without asking, so you drop the phone.
 const forceGripAfterScrolls = 10;
+
+/// The warning across the feed, and the notification, at that moment.
+const tooMuchSocialMedia = 'Je hebt genoeg social media gebruikt.';
+const warningDuration = Duration(seconds: 4);
 
 const _red = Color(0xFFFE2C55); // likes and follow
 const _cokeRed = Color(0xFFE41E2B);
@@ -42,11 +47,34 @@ class FeedPage extends StatefulWidget {
 class _FeedPageState extends State<FeedPage> {
   int scrolls = 0;
   int current = 0;
+  bool warning = false;
+  Timer? _warningTimer;
 
   void _onPageChanged(int page) {
     setState(() => current = page);
     scrolls++;
-    if (scrolls % forceGripAfterScrolls == 0) widget.onForceGrip();
+    if (scrolls % forceGripAfterScrolls == 0) {
+      widget.onForceGrip();
+      _showWarning();
+    }
+  }
+
+  void _showWarning() {
+    HapticFeedback.heavyImpact();
+    setState(() => warning = true);
+    _warningTimer?.cancel();
+    _warningTimer = Timer(warningDuration, _hideWarning);
+  }
+
+  void _hideWarning() {
+    _warningTimer?.cancel();
+    if (mounted) setState(() => warning = false);
+  }
+
+  @override
+  void dispose() {
+    _warningTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -62,7 +90,49 @@ class _FeedPageState extends State<FeedPage> {
                   _PostView(post: _postAt(i), active: widget.visible && i == current),
             ),
             const _TopBar(),
+            // Covers the feed, so you can't scroll on while it shows. A tap closes it.
+            if (warning)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _hideWarning,
+                  child: const _Warning(),
+                ),
+              ),
           ],
+        ),
+      );
+}
+
+class _Warning extends StatelessWidget {
+  const _Warning();
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 250),
+        builder: (context, t, child) => Opacity(opacity: t, child: child),
+        child: ColoredBox(
+          color: Colors.black87,
+          child: Center(
+            child: Container(
+              width: double.infinity,
+              color: AppColors.orange,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.warning_rounded, color: Colors.white, size: 48),
+                  SizedBox(height: 14),
+                  Text(
+                    tooMuchSocialMedia,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       );
 }
