@@ -2,6 +2,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'app_theme.dart';
 import 'commands.dart';
+import 'feed_page.dart';
 import 'hm10_link.dart';
 import 'scan_page.dart';
 import 'package:flutter/foundation.dart';
@@ -34,6 +35,7 @@ class _ControlPageState extends State<ControlPage> {
   // testing for fake device
   // final DeviceLink link = useFakeDevice ? FakeLink() : Hm10Link(); 
   bool busy = false;
+  int tab = 0;
 
   // true = last command for that servo was "trek" (pulled)
   final Map<int, bool> pulled = {1: false, 2: false, 3: false};
@@ -78,6 +80,33 @@ class _ControlPageState extends State<ControlPage> {
 
   bool get _allPulled => pulled.values.every((p) => p);
 
+  Future<void> _setAll(bool willPull) async {
+    final cmd = willPull ? 'trek' : 'duw';
+
+    // Alleen de vingers die nog niet in de gewenste stand staan.
+    final toMove = [
+      for (final k in pulled.keys)
+        if (pulled[k] != willPull) k,
+    ];
+
+    setState(() {
+      for (final k in toMove) {
+        pulled[k] = willPull;
+      }
+    });
+
+    if (toMove.length == pulled.length) {
+      // Alle drie moeten bewegen: één commando zonder nummer, dan starten ze tegelijk.
+      await _send(cmd);
+    } else {
+      // Gemengde stand: alleen de vingers die moeten bewegen, één voor één.
+      for (final k in toMove) {
+        await _send('$cmd $k');
+        await Future.delayed(const Duration(milliseconds: 80));
+      }
+    }
+  }
+
   Future<void> _onTileToggle(FingerCommand c) async {
     final servo = c.servo;
 
@@ -89,31 +118,7 @@ class _ControlPageState extends State<ControlPage> {
 
     // Alle vingers
     if (servo == 0) {
-      final willPull = !_allPulled;
-      final cmd = willPull ? 'trek' : 'duw';
-
-      // Alleen de vingers die nog niet in de gewenste stand staan.
-      final toMove = [
-        for (final k in pulled.keys)
-          if (pulled[k] != willPull) k,
-      ];
-
-      setState(() {
-        for (final k in toMove) {
-          pulled[k] = willPull;
-        }
-      });
-
-      if (toMove.length == pulled.length) {
-        // Alle drie moeten bewegen: één commando zonder nummer, dan starten ze tegelijk.
-        await _send(cmd);
-      } else {
-        // Gemengde stand: alleen de vingers die moeten bewegen, één voor één.
-        for (final k in toMove) {
-          await _send('$cmd $k');
-          await Future.delayed(const Duration(milliseconds: 80));
-        }
-      }
+      await _setAll(!_allPulled);
       return;
     }
 
@@ -141,7 +146,27 @@ class _ControlPageState extends State<ControlPage> {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      body: SafeArea(
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.pan_tool), label: 'Hand'),
+          NavigationDestination(icon: Icon(Icons.play_circle), label: 'Feed'),
+        ],
+      ),
+      body: IndexedStack(
+        index: tab,
+        children: [
+          _controls(text),
+          FeedPage(onForceGrip: () {
+            if (link.connected.value) _setAll(true);
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _controls(TextTheme text) => SafeArea(
         child: ValueListenableBuilder<bool>(
           valueListenable: link.connected,
           builder: (context, isConnected, _) => ListView(
@@ -191,9 +216,7 @@ class _ControlPageState extends State<ControlPage> {
             ],
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 // ---------- Small building blocks ----------
