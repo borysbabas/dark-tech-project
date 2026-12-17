@@ -2,8 +2,8 @@
 
 ![Greep H1 website](docs/thumbnail.png)
 
-Dark Tech project, semester 1 2026. Greep H1 is a provocatype: a glove that bends your index finger for you, pulled
-by a string from a servo in a module on your forearm. This repository holds the project documentation and the Greep
+Dark Tech project, semester 1 2026. Greep H1 is a provocatype: a glove that bends your fingers for you, pulled
+by strings from three servos in a module on your forearm. This repository holds the project documentation and the Greep
 product website, a Nuxt 4 site that sells the glove the way a real brand would and tells its story with a
 scroll-driven 3D model.
 
@@ -51,13 +51,18 @@ reduced motion on, the camera cuts between steps instead of flying.
 `public/models/greep_A_handschoen.glb` is in millimetres: x points to the fingertips, y to the back of the hand and
 z to the pinky side.
 
-- **Finger**: bends by rotating `index-finger-phalanx-proximal`, `-intermediate` and `-distal` about their own
-  bending axes.
-- **String**: rebuilt on every pose through the empties `touw_punt_0` to `touw_punt_3`, with `touw_knik_1` to
-  `touw_knik_3` as contact points at the joints. The readout's string length is how much shorter this path gets.
-- **Lid**: `module_deksel` and `module_led` lift off together.
+- **Fingers**: the index, middle, ring and little finger bend by rotating `<finger>-finger-phalanx-proximal`,
+  `-intermediate` and `-distal` about their own bending axes (`<finger>` is `index`, `middle`, `ring` or `pinky`).
+- **Strings**: rebuilt on every pose. The bend string runs through the empties `touw_punt_0` to `touw_punt_3`, with
+  `touw_knik_1` to `touw_knik_3` as contact points at the joints; the pull-back string over the back of the hand runs
+  through `strek_punt_0` to `strek_punt_3` and over the knuckles `strek_knik_1a`/`1b` to `3a`/`3b`. Those are the
+  index finger's names; the other fingers add their own after the first word: `touw_middle_punt_0`,
+  `strek_pinky_knik_2a`. A finger without a `touw` mesh is left out. The readout's string length is how much shorter
+  the index finger's bend string gets.
+- **Lid**: `module_deksel` (and `module_led`, if there is one) lifts off.
 
-A replacement model works as long as it keeps these node names.
+A replacement model works as long as it keeps these node names. The current model is v2.2: box 2.1 under the forearm,
+with strings to four fingers; the ring finger and the little finger share the third servo.
 
 ## Project structure
 
