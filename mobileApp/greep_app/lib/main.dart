@@ -179,8 +179,11 @@ class _ControlPageState extends State<ControlPage> {
             _controls(text),
             FeedPage(
               visible: onFeed,
-              onForceGrip: () {
-                if (link.connected.value) _setAll(true);
+              onForceOpen: () {
+                if (!link.connected.value) return false;
+                // "trek" pulls the fingers back: the hand opens and lets go of the phone.
+                _setAll(true);
+                return true;
               },
             ),
           ],

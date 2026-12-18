@@ -44,8 +44,8 @@ const _catComments = <Comment>[
 ];
 
 const _adComments = <Comment>[
-  (user: 'lotte.vd', text: 'waarom pakte mijn hand net zelf een flesje uit de koelkast 😭', likes: 2841, age: '2u'),
-  (user: 'fleur', text: 'ik scrolde 10 keer en nu heb ik ineens cola vast??', likes: 2210, age: '12m'),
+  (user: 'lotte.vd', text: 'waarom liet mijn hand net zelf mijn telefoon los 😭', likes: 2841, age: '2u'),
+  (user: 'fleur', text: 'ik scrolde 10 keer en ineens lag mijn telefoon op de grond??', likes: 2210, age: '12m'),
   (user: 'daan_04', text: 'Deze reclame komt elke keer precies als ik dorst heb', likes: 1203, age: '5u'),
   (user: 'noor.x', text: 'okay fine ik ga er een halen', likes: 877, age: '1u'),
   (user: 'milan', text: 'Cola Zero > alles', likes: 412, age: '3u'),
