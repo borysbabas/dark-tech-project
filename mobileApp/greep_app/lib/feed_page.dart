@@ -3,10 +3,11 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
+import 'app_theme.dart';
 import 'feed_posts.dart';
 
-/// Every this many swipes the feed closes the hand, without asking.
-const forceGripAfterScrolls = 10;
+/// Every this many swipes the feed opens the hand, without asking, so you drop the phone.
+const forceOpenAfterScrolls = 10;
 
 const _red = Color(0xFFFE2C55); // likes and follow
 const _cokeRed = Color(0xFFE41E2B);
@@ -29,8 +30,10 @@ Color _avatarColor(String name) =>
     Colors.primaries[name.codeUnits.fold(0, (a, b) => a + b) % Colors.primaries.length];
 
 class FeedPage extends StatefulWidget {
-  const FeedPage({super.key, required this.onForceGrip, this.visible = true});
-  final VoidCallback onForceGrip;
+  const FeedPage({super.key, required this.onForceOpen, this.visible = true});
+
+  /// Opens the hand. Returns false when it can't, because no module is connected.
+  final bool Function() onForceOpen;
 
   /// False while another tab is open, so nothing plays in the background.
   final bool visible;
@@ -42,11 +45,29 @@ class FeedPage extends StatefulWidget {
 class _FeedPageState extends State<FeedPage> {
   int scrolls = 0;
   int current = 0;
+  String? warning;
+  Timer? warningTimer;
 
   void _onPageChanged(int page) {
     setState(() => current = page);
     scrolls++;
-    if (scrolls % forceGripAfterScrolls == 0) widget.onForceGrip();
+    if (scrolls % forceOpenAfterScrolls == 0) _forceOpen();
+  }
+
+  void _forceOpen() {
+    final opening = widget.onForceOpen();
+    HapticFeedback.heavyImpact();
+    setState(() => warning = opening
+        ? 'Greep opent nu je hand.'
+        : 'Je hand gaat niet open, want de module is niet verbonden.');
+    warningTimer?.cancel();
+    warningTimer = Timer(const Duration(seconds: 4), () => setState(() => warning = null));
+  }
+
+  @override
+  void dispose() {
+    warningTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -62,7 +83,66 @@ class _FeedPageState extends State<FeedPage> {
                   _PostView(post: _postAt(i), active: widget.visible && i == current),
             ),
             const _TopBar(),
+            IgnorePointer(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => SlideTransition(
+                  position: Tween(begin: const Offset(0, -1), end: Offset.zero).animate(animation),
+                  child: child,
+                ),
+                child: warning == null ? const SizedBox() : _OpenWarning(message: warning!),
+              ),
+            ),
           ],
+        ),
+      );
+}
+
+/// Drops in from the top like a phone notification.
+class _OpenWarning extends StatelessWidget {
+  const _OpenWarning({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        bottom: false,
+        child: Semantics(
+          liveRegion: true,
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.orange,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: const [BoxShadow(blurRadius: 24, color: Colors.black45)],
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.pan_tool, color: Colors.white, size: 30),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Genoeg gescrold',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(message, style: const TextStyle(color: Colors.white, fontSize: 15)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       );
 }

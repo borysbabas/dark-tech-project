@@ -13,10 +13,18 @@ void main() {
     expect(find.text('Feed'), findsOneWidget);
   });
 
-  testWidgets('feed forces the grip every $forceGripAfterScrolls swipes', (tester) async {
-    var grips = 0;
+  testWidgets('feed warns and forces the hand open every $forceOpenAfterScrolls swipes', (tester) async {
+    var opens = 0;
+    var connected = true;
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: FeedPage(onForceGrip: () => grips++))),
+      MaterialApp(
+        home: Scaffold(
+          body: FeedPage(onForceOpen: () {
+            opens++;
+            return connected;
+          }),
+        ),
+      ),
     );
 
     Future<void> swipe(int times) async {
@@ -27,11 +35,18 @@ void main() {
       }
     }
 
-    await swipe(forceGripAfterScrolls - 1);
-    expect(grips, 0);
+    await swipe(forceOpenAfterScrolls - 1);
+    expect(opens, 0);
+    expect(find.text('Genoeg gescrold'), findsNothing);
     await swipe(1);
-    expect(grips, 1);
-    await swipe(forceGripAfterScrolls);
-    expect(grips, 2);
+    expect(opens, 1);
+    expect(find.text('Greep opent nu je hand.'), findsOneWidget);
+
+    await swipe(forceOpenAfterScrolls - 1);
+    expect(find.text('Genoeg gescrold'), findsNothing); // gone again by itself
+    connected = false;
+    await swipe(1);
+    expect(opens, 2);
+    expect(find.textContaining('niet verbonden'), findsOneWidget);
   });
 }
